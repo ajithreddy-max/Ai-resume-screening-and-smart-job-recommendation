@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, session, redirect, url_for
 from flask_cors import CORS
 import os
 import uuid
@@ -8,9 +8,14 @@ import re
 import random
 from datetime import datetime
 from nlp_engine import extract_text_from_bytes, clean_text, extract_skills, calculate_similarity, analyze_skill_gap
+from hr_api import hr_bp
 
 app = Flask(__name__)
+app.secret_key = 'career_quest_secret_key_2024' # Change this in production
 CORS(app)
+
+# Register HR Interview Blueprint
+app.register_blueprint(hr_bp)
 
 # No disk folder needed — files are processed in-memory for Vercel serverless compatibility
 
@@ -289,7 +294,41 @@ def diagnose_resume_endpoint():
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return render_template('portal_hub.html')
+
+@app.route('/candidate')
+def candidate_portal():
+    return render_template('index.html', default_view='candidate')
+
+@app.route('/recruiter')
+def recruiter_portal():
+    return render_template('index.html', default_view='recruiter')
+
+@app.route('/hr-interviews')
+def hr_interviews_page():
+    if not session.get('hr_logged_in'):
+        return redirect(url_for('hr_login_page'))
+    return render_template('hr_interviews.html')
+
+@app.route('/hr-login', methods=['GET', 'POST'])
+def hr_login_page():
+    if request.method == 'POST':
+        email = request.form.get('email')
+        password = request.form.get('password')
+        
+        # Hardcoded credentials as requested for the separate page
+        if email == 'hr@careerquest.ai' and password == 'password123':
+            session['hr_logged_in'] = True
+            return redirect(url_for('hr_interviews_page'))
+        else:
+            return render_template('hr_login.html', error="Invalid email or password")
+            
+    return render_template('hr_login.html')
+
+@app.route('/hr-logout')
+def hr_logout():
+    session.pop('hr_logged_in', None)
+    return redirect(url_for('hr_login_page'))
 
 @app.route('/api/jobs', methods=['GET', 'POST'])
 def handle_jobs():
